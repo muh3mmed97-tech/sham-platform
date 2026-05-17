@@ -2,24 +2,45 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use App\Models\Category;
+use App\Models\Product;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
     /**
      * Seed the application's database.
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+        // 1. تنظيف وتحديث الأقسام السبعة كاملة بالترتيب الصحيح
+        $categoriesData = [
+            ['name' => 'مفروشات', 'slug' => 'furniture'],
+            ['name' => 'إلكترونيات', 'slug' => 'electronics'],
+            ['name' => 'أزياء', 'slug' => 'fashion'],
+            ['name' => 'مستلزمات منزل', 'slug' => 'home-appliances'],
+            ['name' => 'رجالي', 'slug' => 'mens-clothing'],
+            ['name' => 'نسائي', 'slug' => 'womens-clothing'],
+            ['name' => 'مستحضرات تجميل وعناية شخصية', 'slug' => 'cosmetics-and-care'],
+        ];
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        $categories = [];
+        foreach ($categoriesData as $cat) {
+            $categories[$cat['slug']] = Category::updateOrCreate(
+                ['slug' => $cat['slug']], 
+                ['name' => $cat['name']]
+            );
+        }
+
+        // 2. ضخ منتج السماعات الحقيقي وربطه بقسم الإلكترونيات
+        Product::updateOrCreate(
+            ['slug' => 'wireless-headphones'],
+            [
+                'name' => 'سماعات رأس لاسلكية',
+                'description' => 'صوت محيطي عالي الدقة، بطارية تدوم طويلاً، تدعم الشحن السريع.',
+                'price' => 650000,
+                'category_id' => $categories['electronics']->id,
+            ]
+        );
     }
 }

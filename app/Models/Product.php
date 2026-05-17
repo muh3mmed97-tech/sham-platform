@@ -3,20 +3,30 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model; // التعديل هنا أيضاً
+use Illuminate\Database\Eloquent\Model;
 
 class Product extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['name', 'description', 'price', 'image', 'vendor_id', 'attributes', 'category_id'];
+    /**
+     * إلغاء الحماية بالكامل عن الجدول للسماح بحفظ كافة الحقول الجديدة فوراً
+     */
+    protected $guarded = [];
 
-    public function vendor()
+    /**
+     * علاقة المنتج بالقسم (كل منتج ينتمي إلى قسم واحد)
+     */
+    public function category()
     {
-        return $this->belongsTo(Vendor::class);
+        return $this->belongsTo(Category::class);
     }
 
-    protected $casts = [
-        'attributes' => 'array',
-    ];
+    /**
+     * علاقة المنتج بالتعليقات (كل منتج له عدة تعليقات)
+     */
+    public function comments()
+    {
+        return $this->hasMany(Comment::class);
+    }
 }
