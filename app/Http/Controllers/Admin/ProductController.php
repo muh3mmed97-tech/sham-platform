@@ -6,136 +6,99 @@ use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\Category;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
+use Illuminate\Support\Str; // استدعاء مكتبة السلوج
 
 class ProductController extends Controller
 {
-    /**
-     * عرض قائمة المنتجات في لوحة التحكم
-     */
     public function index()
     {
         $products = Product::with('category')->latest()->get();
         return view('admin.products.index', compact('products'));
     }
 
-    /**
-     * شاشة إضافة منتج جديد
-     */
     public function create()
     {
         $categories = Category::all();
         return view('admin.products.create', compact('categories'));
     }
 
-    /**
-     * حفظ المنتج الجديد في قاعدة البيانات
-     */
     public function store(Request $request)
     {
         $request->validate([
             'name' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'price' => 'required|numeric|min:0',
+            'price' => 'required|numeric',
+            'quantity' => 'required|integer',
             'category_id' => 'required|exists:categories,id',
-            'quantity' => 'required|integer|min:0',
             'image' => 'required|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
         ]);
 
-        $imagePath = 'https://via.placeholder.com/290';
+        $data = $request->except('image');
+
+        // توليد الـ slug تلقائياً من اسم المنتج لحل مشكلة الداتابيز نهائياً
+        $data['slug'] = Str::slug($request->name) ?: time();
+
         if ($request->hasFile('image')) {
             $image = $request->file('image');
-            $fileName = time() . '_' . Str::random(10) . '.' . $image->getClientOriginalExtension();
-            $image->move(public_path('uploads/products'), $fileName);
-            $imagePath = asset('uploads/products/' . $fileName);
+            $imageName = time() . '_' . uniqid() . '.' . $image->getClientOriginalExtension();
+            $image->move(public_path('uploads/products'), $imageName);
+            $data['image'] = $imageName;
         }
 
-        $slug = Str::slug($request->name);
-        $count = Product::where('slug', 'LIKE', "{$slug}%")->count();
-        if ($count > 0) {
-            $slug = $slug . '-' . ($count + 1);
-        }
+        Product::create($data);
 
-        Product::create([
-            'name' => $request->name,
-            'slug' => $slug,
-            'description' => $request->description,
-            'price' => $request->price,
-            'category_id' => $request->category_id,
-            'quantity' => $request->quantity,
-            'image_path' => $imagePath,
-        ]);
-
-        return redirect()->route('admin.products.index')->with('success', 'تم إضافة المنتج بنجاح إلى متجر مدى!');
+        return redirect()->route('admin.products.index')->with('success', 'تم إضافة المنتج وصورته بنجاح.');
     }
 
-    /**
-     * شاشة تعديل المنتج - عادت للمسار القياسي الموحد والنظيف بعد نقل وتعديل اسم الملف
-     */
     public function edit($id)
     {
         $product = Product::findOrFail($id);
         $categories = Category::all();
-        
         return view('admin.products.edit', compact('product', 'categories'));
     }
 
-    /**
-     * تحديث بيانات المنتج في قاعدة البيانات
-     */
     public function update(Request $request, $id)
     {
         $product = Product::findOrFail($id);
 
         $request->validate([
             'name' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'price' => 'required|numeric|min:0',
+            'price' => 'required|numeric',
+            'quantity' => 'required|integer',
             'category_id' => 'required|exists:categories,id',
-            'quantity' => 'required|integer|min:0',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:2048',
         ]);
 
-        $imagePath = $product->image_path;
+        $data = $request->except('image');
+        
+        // تحديث الـ slug عند التعديل
+        $data['slug'] = Str::slug($request->name) ?: $product->slug;
+
         if ($request->hasFile('image')) {
-            if ($product->image_path) {
-                $relativePath = str_replace(asset(''), '', $product->image_path);
-                if (file_exists(public_path($relativePath))) {
-                    @unlink(public_path($relativePath));
-                }
+            if ($product->image && file_exists(public_path('uploads/products/' . $product->image))) {
+                @unlink(public_path('uploads/products/' . $product->image));
             }
-            
+
             $image = $request->file('image');
-            $fileName = time() . '_' . Str::random(10) . '.' . $image->getClientOriginalExtension();
-            $image->move(public_path('uploads/products'), $fileName);
-            $imagePath = asset('uploads/products/' . $fileName);
+            $imageName = time() . '_' . uniqid() . '.' . $image->getClientOriginalExtension();
+            $image->move(public_path('uploads/products'), $imageName);
+            $data['image'] = $imageName;
         }
 
-        $product->update([
-            'name' => $request->name,
-            'description' => $request->description,
-            'price' => $request->price,
-            'category_id' => $request->category_id,
-            'quantity' => $request->quantity,
-            'image_path' => $imagePath,
-        ]);
+        $product->update($data);
 
-        return redirect()->route('admin.products.index')->with('success', 'تم تحديث بيانات المنتج بنجاح!');
+        return redirect()->route('admin.products.index')->with('success', 'تم تحديث المنتج بنجاح.');
     }
 
-    /**
-     * حذف منتج من المتجر
-     */
     public function destroy($id)
     {
         $product = Product::findOrFail($id);
-        if ($product->image_path) {
-            $relativePath = str_replace(asset(''), '', $product->image_path);
-            if (file_exists(public_path($relativePath))) {
-                @unlink(public_path($relativePath));
-            }
+
+        if ($product->image && file_exists(public_path('uploads/products/' . $product->image))) {
+            @unlink(public_path('uploads/products/' . $product->image));
         }
+
         $product->delete();
-        return redirect()->route('admin.products.index')->with('success', 'تم حذف المنتج بنجاح!');
+
+        return redirect()->route('admin.products.index')->with('success', 'تم حذف المنتج بنجاح.');
     }
 }

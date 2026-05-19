@@ -9,24 +9,13 @@ class Product extends Model
 {
     use HasFactory;
 
-    /**
-     * إلغاء الحماية بالكامل عن الجدول للسماح بحفظ كافة الحقول الجديدة فوراً
-     */
-    protected $guarded = [];
+    protected $fillable = ['name', 'slug', 'price', 'quantity', 'image', 'category_id'];
 
     /**
-     * علاقة المنتج بالقسم (كل منتج ينتمي إلى قسم واحد)
+     * العلاقة مع موديل القسم
      */
     public function category()
     {
-        return $this->belongsTo(Category::class);
-    }
-
-    /**
-     * علاقة المنتج بالتعليقات (كل منتج له عدة تعليقات)
-     */
-    public function comments()
-    {
-        return $this->hasMany(Comment::class);
+        return $this->belongsTo(Category::class, 'category_id');
     }
 }
