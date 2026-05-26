@@ -1,91 +1,64 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Admin\ProductController;
+use App\Http\Controllers\HomeController;
+use App\Http\Controllers\CartController;
 use App\Http\Controllers\OrderController;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Http\Request;
+use App\Http\Controllers\FavoriteController;
+use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\SupportController;
+use App\Http\Controllers\WalletController;
 
 /*
 |--------------------------------------------------------------------------
-| مسارات واجهة زبائن متجر مدى الرئيسي مع التصفية الديناميكية
+| Web Routes - منصة شام (SHAM) الفخمة المحدثة بالكامل لعام 2026
 |--------------------------------------------------------------------------
 */
 
-Route::get('/', function (Request $request) {
-    $query = \App\Models\Product::latest();
+// 1️⃣ المسارات العامة (متاحة للجميع بدون تسجيل دخول)
+Route::get('/', [HomeController::class, 'index'])->name('home');
 
-    if ($request->filled('category_id')) {
-        $query->where('category_id', $request->category_id);
-    }
+// مسارات سلة المشتريات الفورية
+Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
+Route::get('/cart/add/{id}', [CartController::class, 'add'])->name('cart.add');
+Route::get('/cart/increase/{id}', [CartController::class, 'increase'])->name('cart.increase');
+Route::get('/cart/decrease/{id}', [CartController::class, 'decrease'])->name('cart.decrease');
+Route::get('/cart/remove/{id}', [CartController::class, 'remove'])->name('cart.remove');
 
-    $products = $query->get();
-    $categories = \App\Models\Category::all();
 
-    return view('index', compact('products', 'categories'));
-})->name('index');
-
-Route::get('/account', function () {
-    return view('account');
-})->name('account');
-
-/*
-|--------------------------------------------------------------------------
-| نظام المصادقة السريع (Auth)
-|--------------------------------------------------------------------------
-*/
-Route::get('login', function() {
-    $user = \App\Models\User::first();
-    if ($user) {
-        Auth::login($user);
-        return redirect()->route('account');
-    }
-    return "لا يوجد مستخدمين في قاعدة البيانات، يرجى إنشاء مستخدم أولاً.";
-})->name('login');
-
-Route::get('logout', function() {
-    Auth::logout();
-    return redirect()->route('index');
-})->name('logout');
-
-/*
-|--------------------------------------------------------------------------
-| مسارات السلة والمشتريات المحمية بالـ Auth
-|--------------------------------------------------------------------------
-*/
+// 2️⃣ المسارات المحمية بنظام تسجيل الدخول (يجب أن يكون العميل مسجلاً للدخول)
 Route::middleware(['auth'])->group(function () {
-    
-    // واجهة عرض السلة
-    Route::get('/cart', function() {
-        return view('cart');
-    })->name('cart.index');
-    
-    // العمليات داخل السلة
-    Route::get('/cart/add/{id}', [OrderController::class, 'addToCart'])->name('cart.add');
-    Route::post('/cart/update/{id}', [OrderController::class, 'updateCart'])->name('cart.update');
-    Route::post('/cart/remove/{id}', [OrderController::class, 'removeCart'])->name('cart.remove');
-    Route::post('/cart/checkout', [OrderController::class, 'checkout'])->name('cart.checkout');
-    
-    // شحن رصيد المحفظة الشخصية
-    Route::post('/account/deposit', [OrderController::class, 'deposit'])->name('account.deposit');
-    
-    // سجل الطلبات وإلغاء الطلب
-    Route::get('/my-orders', [OrderController::class, 'myOrders'])->name('orders.index');
-    Route::post('/orders/cancel/{id}', [OrderController::class, 'cancelOrder'])->name('orders.cancel');
 
-    /*
-    |--------------------------------------------------------------------------
-    | بوابة التاجر ولوحة التحكم
-    |--------------------------------------------------------------------------
-    */
-    Route::post('admin/products/{id}/update-quantity', [ProductController::class, 'updateQuantity'])->name('admin.products.updateQuantity');
+    // 👤 إعدادات الحساب والمحفظة الرقمية الفخمة لـ SHAM
+    Route::get('/account', [WalletController::class, 'index'])->name('account.wallet');
+    Route::post('/wallet/deposit', [WalletController::class, 'deposit'])->name('wallet.deposit');
     
-    Route::resource('admin/products', ProductController::class)->names([
-        'index'   => 'admin.products.index',
-        'create'  => 'admin.products.create',
-        'store'   => 'admin.products.store',
-        'edit'    => 'admin.products.edit',
-        'update'  => 'admin.products.update',
-        'destroy' => 'admin.products.destroy',
-    ]);
+    // ⚙️ مسارات الملف الشخصي (تم التحديث هنا ليدعم POST و PATCH معاً لحل المشكلة جذرياً)
+    Route::get('/profile/edit', [HomeController::class, 'editProfile'])->name('profile.edit');
+    Route::match(['post', 'patch'], '/profile/update', [HomeController::class, 'updateProfile'])->name('profile.update');
+
+    // 📦 سجل طلباتي الحالية والفواتير
+    Route::get('/my-orders', [OrderController::class, 'index'])->name('orders.index');
+    Route::get('/checkout', [OrderController::class, 'checkout'])->name('checkout');
+    Route::post('/place-order', [OrderController::class, 'placeOrder'])->name('order.place');
+
+    // ❤️ المنتجات المفضلة الموحدة
+    Route::get('/favorites', [FavoriteController::class, 'index'])->name('favorites.index');
+    Route::post('/favorites/toggle/{id}', [FavoriteController::class, 'toggle'])->name('favorites.toggle');
+
+    // ⭐ التقييمات والمراجعات التفاعلية بالنجوم
+    Route::get('/reviews', [ReviewController::class, 'index'])->name('reviews.index');
+    Route::post('/reviews/store', [ReviewController::class, 'store'])->name('reviews.store');
+
+    // 🛠️ مركز المساعدة والدعم الفني الفوري
+    Route::get('/support', [SupportController::class, 'index'])->name('support.index');
+    Route::post('/support/store', [SupportController::class, 'store'])->name('support.store');
+
+});
+
+// 3️⃣ مسارات تسجيل الدخول والخروج الافتراضية للمنصة
+Auth::routes(); 
+Route::get('/logout', function() {
+    Auth::logout();
+    return redirect('/');
 });
