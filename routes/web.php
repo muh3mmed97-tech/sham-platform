@@ -1,64 +1,51 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\HomeController;
+use App\Http\Controllers\ProductController;
 use App\Http\Controllers\CartController;
-use App\Http\Controllers\OrderController;
 use App\Http\Controllers\FavoriteController;
-use App\Http\Controllers\ReviewController;
-use App\Http\Controllers\SupportController;
-use App\Http\Controllers\WalletController;
+use App\Http\Controllers\AdminDepositController;
+use App\Http\Controllers\ProfileController;
 
-/*
-|--------------------------------------------------------------------------
-| Web Routes - منصة شام (SHAM) الفخمة المحدثة بالكامل لعام 2026
-|--------------------------------------------------------------------------
-*/
+// 1. مسارات الزوار والصفحة الرئيسية
+Route::get('/', [ProductController::class, 'index'])->name('products.index');
 
-// 1️⃣ المسارات العامة (متاحة للجميع بدون تسجيل دخول)
-Route::get('/', [HomeController::class, 'index'])->name('home');
-
-// مسارات سلة المشتريات الفورية
-Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
-Route::get('/cart/add/{id}', [CartController::class, 'add'])->name('cart.add');
-Route::get('/cart/increase/{id}', [CartController::class, 'increase'])->name('cart.increase');
-Route::get('/cart/decrease/{id}', [CartController::class, 'decrease'])->name('cart.decrease');
-Route::get('/cart/remove/{id}', [CartController::class, 'remove'])->name('cart.remove');
-
-
-// 2️⃣ المسارات المحمية بنظام تسجيل الدخول (يجب أن يكون العميل مسجلاً للدخول)
+// 2. مسارات الحسابات المحمية (تتطلب تسجيل الدخول)
 Route::middleware(['auth'])->group(function () {
 
-    // 👤 إعدادات الحساب والمحفظة الرقمية الفخمة لـ SHAM
-    Route::get('/account', [WalletController::class, 'index'])->name('account.wallet');
-    Route::post('/wallet/deposit', [WalletController::class, 'deposit'])->name('wallet.deposit');
-    
-    // ⚙️ مسارات الملف الشخصي (تم التحديث هنا ليدعم POST و PATCH معاً لحل المشكلة جذرياً)
-    Route::get('/profile/edit', [HomeController::class, 'editProfile'])->name('profile.edit');
-    Route::match(['post', 'patch'], '/profile/update', [HomeController::class, 'updateProfile'])->name('profile.update');
+    // الروت الافتراضي للاستقبال لمنع أخطاء حزم الحماية
+    Route::get('/dashboard', [ProductController::class, 'dashboard'])->name('dashboard');
+    Route::post('/profile/update', [ProfileController::class, 'update'])->name('profile.update');
 
-    // 📦 سجل طلباتي الحالية والفواتير
-    Route::get('/my-orders', [OrderController::class, 'index'])->name('orders.index');
-    Route::get('/checkout', [OrderController::class, 'checkout'])->name('checkout');
-    Route::post('/place-order', [OrderController::class, 'placeOrder'])->name('order.place');
+    // 🛒 مسارات نظام سلة المشتريات بالملي
+    Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
+    Route::post('/cart/add/{id}', [CartController::class, 'add'])->name('cart.add');
+    Route::post('/cart/decrease/{id}', [CartController::class, 'decrease'])->name('cart.decrease');
+    Route::post('/cart/increase/{id}', [CartController::class, 'increase'])->name('cart.increase');
+    Route::post('/cart/update/{id}', [CartController::class, 'update'])->name('cart.update');
+    Route::delete('/cart/remove/{id}', [CartController::class, 'remove'])->name('cart.remove');
 
-    // ❤️ المنتجات المفضلة الموحدة
+    // 💳 مسارات تأكيد الشراء وإصدار الفاتورة الرقمية حياً عبر محفظة شام كاش
+    Route::post('/cart/checkout', [CartController::class, 'checkout'])->name('cart.checkout');
+    Route::get('/cart/invoice/{id}', [CartController::class, 'viewInvoice'])->name('cart.invoice');
+
+    // 💖 مسارات نظام المفضلة (القلوب الحية)
     Route::get('/favorites', [FavoriteController::class, 'index'])->name('favorites.index');
     Route::post('/favorites/toggle/{id}', [FavoriteController::class, 'toggle'])->name('favorites.toggle');
 
-    // ⭐ التقييمات والمراجعات التفاعلية بالنجوم
-    Route::get('/reviews', [ReviewController::class, 'index'])->name('reviews.index');
-    Route::post('/reviews/store', [ReviewController::class, 'store'])->name('reviews.store');
+    // 🏪 مسارات لوحة تحكم التاجر
+    Route::get('/vendor/dashboard', [ProductController::class, 'dashboard'])->name('products.dashboard');
+    Route::get('/vendor/products/create', [ProductController::class, 'create'])->name('products.create');
+    Route::post('/vendor/products/store', [ProductController::class, 'store'])->name('products.store');
+    Route::get('/vendor/products/{id}/edit', [ProductController::class, 'edit'])->name('products.edit');
+    Route::post('/vendor/products/{id}/update', [ProductController::class, 'update'])->name('products.update');
+    Route::delete('/vendor/products/{id}/destroy', [ProductController::class, 'destroy'])->name('products.destroy');
 
-    // 🛠️ مركز المساعدة والدعم الفني الفوري
-    Route::get('/support', [SupportController::class, 'index'])->name('support.index');
-    Route::post('/support/store', [SupportController::class, 'store'])->name('support.store');
-
+    // 💰 مسارات نظام إيداعات محفظة "شام كاش"
+    Route::post('/deposit/store', [AdminDepositController::class, 'store'])->name('deposit.store');
+    Route::get('/admin/deposits', [AdminDepositController::class, 'index'])->name('admin.deposits');
+    Route::get('/admin/deposits/approve/{id}', [AdminDepositController::class, 'approve'])->name('admin.deposits.approve');
+    Route::get('/admin/deposits/reject/{id}', [AdminDepositController::class, 'reject'])->name('admin.deposits.reject');
 });
 
-// 3️⃣ مسارات تسجيل الدخول والخروج الافتراضية للمنصة
-Auth::routes(); 
-Route::get('/logout', function() {
-    Auth::logout();
-    return redirect('/');
-});
+require __DIR__.'/auth.php';
