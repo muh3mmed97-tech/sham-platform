@@ -12,16 +12,26 @@ use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
+    // 👤 مسارات تسجيل العميل العادي (الزبون الصافي)
     Route::get('register', [RegisteredUserController::class, 'create'])
         ->name('register');
 
     Route::post('register', [RegisteredUserController::class, 'store']);
 
+    // 🏪 مسارات تسجيل التاجر المنفصلة تماماً ومتطلباتها المستقلة (طراز ترنديول)
+    Route::get('vendor/register', [RegisteredUserController::class, 'createVendor'])
+        ->name('vendor.register');
+
+    Route::post('vendor/register', [RegisteredUserController::class, 'storeVendor'])
+        ->name('vendor.register.store');
+
+    // 🔑 مسارات تسجيل الدخول الموحدة للجميع
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
         ->name('login');
 
     Route::post('login', [AuthenticatedSessionController::class, 'store']);
 
+    // 🔄 مسارات استعادة وتهيئة كلمة السر عند النسيان
     Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])
         ->name('password.request');
 
@@ -36,6 +46,7 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
+    // 📧 مسارات التحقق وتأكيد البريد الإلكتروني الحية
     Route::get('verify-email', EmailVerificationPromptController::class)
         ->name('verification.notice');
 
@@ -47,6 +58,7 @@ Route::middleware('auth')->group(function () {
         ->middleware('throttle:6,1')
         ->name('verification.send');
 
+    // 🔒 مسارات تأكيد الهوية وتحديث باسوردهای الأعضاء حياً
     Route::get('confirm-password', [ConfirmablePasswordController::class, 'show'])
         ->name('password.confirm');
 
@@ -54,6 +66,7 @@ Route::middleware('auth')->group(function () {
 
     Route::put('password', [PasswordController::class, 'update'])->name('password.update');
 
+    // 🚪 تسجيل الخروج الآمن والعودة للرئيسية
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
         ->name('logout');
 });

@@ -4,127 +4,166 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Product;
+use App\Models\Cart;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 
 class CartController extends Controller
 {
     /**
-     * 🛒 عرض صفحة سلة مشتريات منصة شام
+     * 🛒 عرض صفحة سلة مشتريات منصة شام حياً من الداتابيز
      */
     public function index()
     {
-        return view('cart-page');
+        // جلب سلة المستخدم المتصل الحالية
+        $cart = Cart::where('user_id', Auth::id())->first();
+        
+        // جلب العناصر المرتبطة بالسلة مع تفاصيل المنتجات عبر الـ DB مباشرة لضمان الأمان والتوافق
+        $cartItems = $cart 
+            ? DB::table('cart_items')
+                ->join('products', 'cart_items.product_id', '=', 'products.id')
+                ->where('cart_items.cart_id', $cart->id)
+                ->select('cart_items.*', 'products.name as product_name', 'products.price as product_price', 'products.image as product_image')
+                ->get()
+            : collect();
+
+        return view('cart-page', compact('cartItems'));
     }
 
     /**
-     * ➕ إضافة منتج إلى السلة لأول مرة من الصفحة الرئيسية
+     * 📥 إضافة منتج إلى السلة أو زيادة كميته حياً عبر استعلامات الـ DB المباشرة
      */
     public function add($id)
     {
         $product = Product::findOrFail($id);
-        $cart = session()->get('cart', []);
 
-        if (isset($cart[$id])) {
-            $cart[$id]['quantity']++;
+        // 1. جلب سلة المستخدم أو إنشاؤها فوراً إذا كانت فارغة
+        $cart = Cart::firstOrCreate(['user_id' => Auth::id()]);
+
+        // 2. التحقق إذا كان المنتج موجوداً مسبقاً داخل عناصر السلة عبر الـ DB
+        $cartItem = DB::table('cart_items')
+            ->where('cart_id', $cart->id)
+            ->where('product_id', $id)
+            ->first();
+
+        if ($cartItem) {
+            // إذا كان موجوداً، نزود الكمية بمقدار 1
+            DB::table('cart_items')
+                ->where('id', $cartItem->id)
+                ->increment('quantity');
         } else {
-            $cart[$id] = [
-                "name" => $product->name,
-                "quantity" => 1,
-                "price" => $product->price,
-                "image" => $product->image
-            ];
+            // إذا كان جديداً، ننشئ سجلاً فريش في جدول العناصر
+            DB::table('cart_items')->insert([
+                'cart_id' => $cart->id,
+                'product_id' => $id,
+                'quantity' => 1,
+                'created_at' => now(),
+                'updated_at' => now()
+            ]);
         }
 
-        session()->put('cart', $cart);
-        return redirect()->back()->with('success', 'تم إضافة المنتج إلى السلة بنجاح! 🎉');
+        return redirect()->back()->with('success', 'تم إضافة ' . $product->name . ' إلى سلتك بنجاح! 🎉🛒');
     }
 
     /**
-     * ➕ زيادة كمية المنتج بمقدار 1 من داخل السلة
+     * ➕ زيادة كمية المنتج بمقدار 1 من داخل صفحة السلة (دعم المعرّفين لعدم التعليق)
      */
     public function increase($id)
     {
-        $cart = session()->get('cart');
+        $cart = Cart::where('user_id', Auth::id())->firstOrFail();
         
-        if (isset($cart[$id])) {
-            $cart[$id]['quantity']++;
-            session()->put('cart', $cart);
-        }
+        // البحث عن العنصر سواءً كان المُمرر هو id السجل أو product_id
+        DB::table('cart_items')
+            ->where('cart_id', $cart->id)
+            ->where(function($query) use ($id) {
+                $query->where('id', $id)->orWhere('product_id', $id);
+            })
+            ->increment('quantity');
 
         return redirect()->back()->with('success', 'تم تحديث الكمية بالزيادة.');
     }
 
     /**
-     * ➖ نقصان كمية المنتج بمقدار 1 من داخل السلة
+     * ➖ نقصان كمية المنتج بمقدار 1 من داخل صفحة السلة
      */
     public function decrease($id)
     {
-        $cart = session()->get('cart');
+        $cart = Cart::where('user_id', Auth::id())->firstOrFail();
+        
+        $cartItem = DB::table('cart_items')
+            ->where('cart_id', $cart->id)
+            ->where(function($query) use ($id) {
+                $query->where('id', $id)->orWhere('product_id', $id);
+            })
+            ->first();
 
-        if (isset($cart[$id])) {
-            if ($cart[$id]['quantity'] > 1) {
-                $cart[$id]['quantity']--;
+        if ($cartItem) {
+            if ($cartItem->quantity > 1) {
+                DB::table('cart_items')->where('id', $cartItem->id)->decrement('quantity');
             } else {
-                unset($cart[$id]);
+                DB::table('cart_items')->where('id', $cartItem->id)->delete();
             }
-            session()->put('cart', $cart);
         }
 
         return redirect()->back()->with('success', 'تم تحديث الكمية بالنقصان.');
     }
 
     /**
-     * 🗑️ إزالة منتج نهائياً من السلة
+     * 🗑️ إزالة منتج نهائياً من السلة (حل مشكلة التعليق القطعي)
      */
     public function remove($id)
     {
-        $cart = session()->get('cart');
-
-        if (isset($cart[$id])) {
-            unset($cart[$id]);
-            session()->put('cart', $cart);
-        }
+        $cart = Cart::where('user_id', Auth::id())->firstOrFail();
+        
+        // حذف العنصر فوراً سواءً كان الممرر هو معرف السجل أو معرف المنتج الصافي
+        DB::table('cart_items')
+            ->where('cart_id', $cart->id)
+            ->where(function($query) use ($id) {
+                $query->where('id', $id)->orWhere('product_id', $id);
+            })
+            ->delete();
 
         return redirect()->back()->with('success', 'تم إزالة المنتج من السلة بنجاح.');
     }
 
     /**
-     * 💳 معالجة الدفع الفوري عبر محفظة شام كاش وخصم الرصيد والمخزون
+     * 💳 معالجة الدفع الفوري عبر محفظة شام كاش وخصم الرصيد والمخزون حياً
      */
     public function checkout(Request $request)
     {
-        $cart = session()->get('cart');
-        if (!$cart || count($cart) == 0) {
+        $cart = Cart::where('user_id', Auth::id())->first();
+        if (!$cart) {
             return redirect()->back()->with('error', 'سلتك فارغة تماماً، لا يمكن إتمام العملية!');
         }
 
-        // 🌟 جلب بيانات المستخدم المباشرة من قاعدة البيانات لتفادي خطأ الـ Collection 🌟
+        $cartItems = DB::table('cart_items')->where('cart_id', $cart->id)->get();
+        if ($cartItems->isEmpty()) {
+            return redirect()->back()->with('error', 'سلتك فارغة تماماً، لا يمكن إتمام العملية!');
+        }
+
         $userId = Auth::id();
         $user = DB::table('users')->where('id', $userId)->first();
 
-        if (!$user) {
-            return redirect()->back()->with('error', 'عذراً، لم يتم العثور على حساب المستخدم.');
-        }
-        
-        // حساب إجمالي قيمة الفاتورة الكلية
+        // حساب إجمالي قيمة الفاتورة الكلية حياً
         $totalPrice = 0;
-        foreach ($cart as $details) {
-            $totalPrice += $details['price'] * $details['quantity'];
+        foreach ($cartItems as $item) {
+            $product = Product::find($item->product_id);
+            if ($product) {
+                $totalPrice += $product->price * $item->quantity;
+            }
         }
 
-        // 🛑 التحقق المالي الصارم: هل رصيد محفظة شام كاش يغطي الفاتورة؟
+        // التحقق المالي الصارم
         if ($user->balance < $totalPrice) {
             return redirect()->back()->with('error', 'عذراً! رصيدك الحالي في شام كاش لا يكفي لإتمام الشراء. يرجى شحن محفظتك أولاً.');
         }
 
-        // استخدام نظام العمليات الآمنة Transaction لحماية تماسك البيانات
-        $orderId = DB::transaction(function () use ($userId, $totalPrice, $cart) {
+        $orderId = DB::transaction(function () use ($userId, $totalPrice, $cartItems, $cart) {
             
-            // 💸 1. خصم القيمة الإجمالية فوراً من رصيد محفظة العميل بقاعدة البيانات
+            // خصم الرصيد من محفظة شام كاش العميل
             DB::table('users')->where('id', $userId)->decrement('balance', $totalPrice);
 
-            // 📝 2. إنشاء رأس الفاتورة في جدول الـ orders
+            // إنشاء رأس الفاتورة
             $order = DB::table('orders')->insertGetId([
                 'user_id' => $userId,
                 'invoice_number' => 'SHAM-INV-' . time() . '-' . rand(10, 99),
@@ -134,37 +173,35 @@ class CartController extends Controller
                 'updated_at' => now(),
             ]);
 
-            // 📦 3. ترحيل وتفصيل المواد داخل جدول الـ order_items وتحديث المخازن
-            foreach ($cart as $id => $details) {
-                DB::table('order_items')->insert([
-                    'order_id' => $order,
-                    'product_id' => $id,
-                    'quantity' => $details['quantity'],
-                    'price' => $details['price'],
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-
-                // تحديث وخصم الكمية المتوفرة من المنتج في مستودع التاجر
-                $product = Product::find($id);
+            // ترحيل المواد وتحديث مخازن التجار حياً
+            foreach ($cartItems as $item) {
+                $product = Product::find($item->product_id);
                 if ($product) {
-                    $product->quantity = max(0, $product->quantity - $details['quantity']);
+                    DB::table('order_items')->insert([
+                        'order_id' => $order,
+                        'product_id' => $item->product_id,
+                        'quantity' => $item->quantity,
+                        'price' => $product->price,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+
+                    $product->quantity = max(0, $product->quantity - $item->quantity);
                     $product->save();
                 }
             }
 
+            // تنظيف السلة بعد نجاح الدفع والترحيل المالي
+            DB::table('cart_items')->where('cart_id', $cart->id)->delete();
+
             return $order;
         });
 
-        // 🧼 تفريغ السلة من الجلسة تماماً بعد نجاح العملية
-        session()->forget('cart');
-
-        // النقل التلقائي المباشر لصفحة الفاتورة الرقمية الفخمة
         return redirect()->route('cart.invoice', $orderId)->with('success', 'تمت عملية الشراء بنجاح وصرف الفاتورة كالليرة الذهب! 🎉');
     }
 
     /**
-     * 🧾 جلب وعرض بيانات الفاتورة الرقمية الرسمية
+     * 🧾 جلب وعرض بيانات الفاتورة الرقمية الرسمية للمستخدم
      */
     public function viewInvoice($id)
     {

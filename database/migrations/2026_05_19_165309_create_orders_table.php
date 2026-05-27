@@ -11,14 +11,25 @@ return new class extends Migration
      */
     public function up(): void
     {
+        // إنشاء جدول الطلبات المطور والمتوافق مع نظام الفواتير حياً 🌟
         Schema::create('orders', function (Blueprint $table) {
             $table->id();
-            // ربط الطلب بمعرّف المستخدم (الزبون)، وإذا حُذف المستخدم تُحذف طلباته تلقائياً لتنظيف القاعدة
+            
+            // ربط الطلب بمعرّف المستخدم (الزبون)
             $table->foreignId('user_id')->constrained()->onDelete('cascade');
+            
+            // رقم الفاتورة المميز (الذي كان ناقصاً ويسبب المشكلة)
+            $table->string('invoice_number')->unique(); 
+            
             // السعر الإجمالي للطلب كاملاً
-            $table->decimal('total_price', 10, 2);
-            // حالة الطلب: قيد الانتظار (pending)، تم الشحن (shipped)، مكتمل (completed)، أو ملغي (cancelled)
+            $table->decimal('total_price', 15, 2);
+            
+            // حالة الدفع: مدفوع (paid) أو قيد الانتظار (pending)
+            $table->string('payment_status')->default('pending');
+            
+            // حالة الطلب العامة للتوصيل والشحن
             $table->string('status')->default('pending');
+            
             $table->timestamps();
         });
     }

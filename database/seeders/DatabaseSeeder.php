@@ -2,44 +2,41 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use App\Models\Category;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
+use App\Models\Category;
 use Illuminate\Support\Facades\DB;
 
 class DatabaseSeeder extends Seeder
 {
     /**
-     * زرع الأقسام الثمانية الكاملة للمنصة بناءً على طلبك الصريح
+     * Seed the application's database.
      */
     public function run(): void
     {
-        // 1. التحقق من حساب الأدمن منعاً للتكرار وحماية الداتابيز
-        $userExists = DB::table('users')->where('email', 'admin@sham.com')->exists();
-
-        if (!$userExists) {
-            User::create([
-                'name' => 'MOHAMMAD',
-                'email' => 'admin@sham.com',
-                'password' => Hash::make('12345678'),
-                'balance' => 0,
-            ]);
-        }
-
-        // 2. تصفير الأقسام القديمة تماماً لإعادة بنائها نظيفة وبدون تداخل
+        // تعطيل فحص العلاقات وتنظيف الجدول تماماً لمنع التكرار
         DB::statement('SET FOREIGN_KEY_CHECKS=0;');
-        DB::table('categories')->truncate();
+        Category::truncate();
         DB::statement('SET FOREIGN_KEY_CHECKS=1;');
 
-        // 3. زرع كافة الأقسام الثمانية بالملي 🌟
-        Category::create(['name' => 'عام', 'slug' => 'general']);
-        Category::create(['name' => 'إلكترونيات', 'slug' => 'electronics']);
-        Category::create(['name' => 'رجالي', 'slug' => 'men']);
-        Category::create(['name' => 'نسائي', 'slug' => 'women']);
-        Category::create(['name' => 'أطفال', 'slug' => 'kids']);
-        Category::create(['name' => 'مفروشات', 'slug' => 'furniture']);
-        Category::create(['name' => 'تجميل وعناية بالبشرة', 'slug' => 'beauty-care']);
-        Category::create(['name' => 'ماركت', 'slug' => 'market']);
+        // زرع الأقسام الـ 13 الجديدة والمحدثة بالملي مع أيقوناتها الفخمة 🌟
+        $categories = [
+            ['name' => 'اطفال', 'icon' => 'fas fa-child', 'slug' => 'children'],
+            ['name' => 'النساء', 'icon' => 'fas fa-female', 'slug' => 'women'],
+            ['name' => 'الرجال', 'icon' => 'fas fa-male', 'slug' => 'men'],
+            ['name' => 'مستحضرات التجميل', 'icon' => 'fas fa-magic', 'slug' => 'cosmetics'],
+            ['name' => 'المنزل', 'icon' => 'fas fa-home', 'slug' => 'home'],
+            ['name' => 'الكترونيات', 'icon' => 'fas fa-laptop', 'slug' => 'electronics'],
+            ['name' => 'أجهزة كهربائية', 'icon' => 'fas fa-plug', 'slug' => 'appliances'],
+            ['name' => 'سوبر ماركت', 'icon' => 'fas fa-shopping-basket', 'slug' => 'supermarket'],
+            ['name' => 'عروض 🛍️', 'icon' => 'fas fa-percentage', 'slug' => 'offers'],
+            ['name' => 'الموضة', 'icon' => 'fas fa-tshirt', 'slug' => 'fashion'],
+            ['name' => 'عروض خاطفة', 'icon' => 'fas fa-bolt', 'slug' => 'flash-deals'],
+            ['name' => 'جديد', 'icon' => 'fas fa-star', 'slug' => 'new-products'],
+            ['name' => 'الأكثر مبيعاً', 'icon' => 'fas fa-fire', 'slug' => 'best-sellers'],
+        ];
+
+        foreach ($categories as $category) {
+            Category::create($category);
+        }
     }
 }

@@ -6,21 +6,34 @@ use Illuminate\Http\Request;
 use App\Models\Product;
 use App\Models\Category;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
 class ProductController extends Controller
 {
     /**
-     * 🏪 عرض الصفحة الرئيسية للمنصة مع جلب المنتجات والأقسام
+     * 🏪 عرض الصفحة الرئيسية للمنصة مع تفعيل فلترة الأقسام حياً 🌟
      */
-    public function index()
+    public function index(Request $request)
     {
-        $products = Product::with('category')->latest()->get();
+        // 1. جلب جميع الأقسام لعرضها بشريط التصفح العلوي
         $categories = Category::all();
+
+        // 2. بناء استعلام جلب المنتجات مع القسم الخاص بها
+        $query = Product::with('category');
+
+        // 3. التحقق إذا كان هناك قسم محدد قادم من الرابط لفلترة المنتجات على أساسه
+        if ($request->has('category_id') && $request->category_id != '') {
+            $query->where('category_id', $request->category_id);
+        }
+
+        // 4. جلب المنتجات المفلترة مرتبة من الأحدث إلى الأقدم
+        $products = $query->latest()->get();
+
         return view('welcome', compact('products', 'categories'));
     }
 
     /**
-     * 👤 عرض لوحة تحكم التاجر أو واجهة الاستقبال الافتراضية
+     * 👤 عرض لوحة تحكم التاجر الفعالة
      */
     public function dashboard()
     {
@@ -29,7 +42,7 @@ class ProductController extends Controller
     }
 
     /**
-     * ➕ عرض صفحة إضافة منتج جديد للتاجر
+     * ➕ عرض صفحة إضافة منتج جديد
      */
     public function create()
     {
@@ -38,11 +51,11 @@ class ProductController extends Controller
     }
 
     /**
-     * 📥 حفظ المنتج الجديد في قاعدة البيانات (معدل وذكي ومضمون) 🌟
+     * 📥 حفظ المنتج الجديد في قاعدة البيانات وحسم مشكلة الـ Slug
      */
     public function store(Request $request)
     {
-        // 1. التحقق من البيانات (جعلنا حقل الصورة يقبل أي شيء لتفادي أخطاء الروابط)
+        // 1. التحقق من البيانات
         $request->validate([
             'name' => 'required|string|max:255',
             'price' => 'required|numeric',
@@ -53,27 +66,29 @@ class ProductController extends Controller
 
         $data = $request->only(['name', 'price', 'quantity', 'category_id', 'description']);
 
-        // 2. معالجة الصورة: إذا قام التاجر برفع ملف حقيقي يتم حفظه، وإذا لم يرفع يتم وضع رابط افتراضي فخم
+        // 2. توليد الـ Slug حياً هنا لتفادي خطأ الداتابيز
+        $data['slug'] = Str::slug($request->name) ?: 'product-' . time() . '-' . rand(10, 99);
+
+        // 3. معالجة الصورة
         if ($request->hasFile('image') && $request->file('image')->isValid()) {
             $imageName = time() . '_' . uniqid() . '.' . $request->image->extension();
             $request->image->move(public_path('uploads/products'), $imageName);
             $data['image'] = 'uploads/products/' . $imageName;
         } else {
-            // صب صورة افتراضية كالليرة الذهب مباشرة إذا لم يتم رفع ملف
             $data['image'] = 'https://placehold.co/300x300/f1f5f9/1e3a8a?text=SHAM';
         }
 
-        // 3. ربط المنتج بالتاجر المتصل حالياً تلقائياً
+        // 4. ربط المنتج بالتاجر المتصل حالياً تلقائياً
         $data['user_id'] = Auth::id();
 
-        // 4. إنشاء المنتج بنجاح بأمان 100%
+        // 5. إنشاء المنتج بأمان 100% 🚀
         Product::create($data);
 
         return redirect()->route('products.dashboard')->with('success', 'تم إضافة المنتج الفخم وربطه بمتجرك بنجاح كالليرة الذهب! ✨');
     }
 
     /**
-     * 📝 عرض صفحة تعديل منتج موجود مسبقاً
+     * 📝 عرض صفحة تعديل منتج
      */
     public function edit($id)
     {
@@ -83,7 +98,7 @@ class ProductController extends Controller
     }
 
     /**
-     * 💾 تحديث بيانات المنتج الحالي في قاعدة البيانات
+     * 💾 تحديث بيانات المنتج
      */
     public function update(Request $request, $id)
     {
@@ -98,6 +113,7 @@ class ProductController extends Controller
         ]);
 
         $data = $request->only(['name', 'price', 'quantity', 'category_id', 'description']);
+        $data['slug'] = Str::slug($request->name) ?: 'product-' . time() . '-' . rand(10, 99);
 
         if ($request->hasFile('image') && $request->file('image')->isValid()) {
             if ($product->image && file_exists(public_path($product->image))) {
@@ -115,7 +131,7 @@ class ProductController extends Controller
     }
 
     /**
-     * 🗑️ حذف المنتج نهائياً من مستودع التاجر
+     * 🗑️ حذف المنتج نهائياً
      */
     public function destroy($id)
     {

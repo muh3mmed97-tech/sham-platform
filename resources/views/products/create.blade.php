@@ -1,70 +1,73 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container my-5 text-start" style="font-family: 'Segoe UI', Tahoma, sans-serif; max-width: 700px;">
+<div class="container my-5" style="direction: rtl; text-align: right; font-family: 'Segoe UI', Tahoma, sans-serif;">
     
-    <div class="mb-4">
-        <h3 class="fw-black m-0" style="color: #1e3a8a; font-weight: 800;"><i class="fas fa-plus-circle me-2 text-primary"></i> إضافة منتج جديد بمستودع شام</h3>
-        <p class="text-muted small m-0 mt-1">يرجى تعبئة حقول المادة المشتراة لرفعها حياً بصفحة العرض الرئيسية</p>
+    @if($errors->any())
+        <div class="alert alert-danger border-0 shadow-sm rounded-3 mb-4 py-2.5 fw-bold text-danger" style="background-color: #fce8e6; font-size: 14px;">
+            <ul class="m-0 p-0 list-unstyled">
+                @foreach ($errors->all() as $error)
+                    <li><i class="fas fa-exclamation-circle me-1"></i> {{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
+    <div class="d-flex align-items-center gap-2 mb-4 pb-2 border-bottom">
+        <a href="{{ route('products.dashboard') }}" class="btn btn-sm btn-light border rounded-3 px-3 py-2 text-secondary fw-bold"><i class="fas fa-arrow-right"></i> العودة للوحة</a>
+        <div>
+            <h4 class="fw-black text-dark m-0" style="font-weight: 800;">إضافة منتج جديد للمستودع</h4>
+            <p class="text-muted small m-0 mt-1">تعبئة بيانات الصنف بدقة ليعرض حياً في طراز ترنديول الرئيسي بالمنصة</p>
+        </div>
     </div>
 
-    <div class="card border-0 shadow-sm rounded-4 p-4 bg-white" style="border: 1px solid #e2e8f0 !important;">
-        
-        <form action="{{ route('products.store') }}" method="POST" enctype="multipart/form-data">
+    <div class="card border-0 shadow-sm rounded-4 border p-4 p-md-5 bg-white mx-auto" style="max-width: 750px;">
+        <form action="{{ route('products.store') }}" method="POST" enctype="multipart/form-data" class="m-0">
             @csrf
 
-            <div class="mb-3">
-                <label for="name" class="form-label fw-bold text-dark small">اسم المنتج / المادة:</label>
-                <input type="text" class="form-control rounded-3 @error('name') is-invalid @enderror" id="name" name="name" value="{{ old('name') }}" placeholder="مثال: آيفون 16 برو ماكس" required>
-                @error('name') <div class="invalid-feedback">{{ $message }}</div> @enderror
-            </div>
-
-            <div class="row g-3 mb-3">
-                <div class="col-sm-6">
-                    <label for="price" class="form-label fw-bold text-dark small">السعر (بالليرة السورية):</label>
-                    <input type="number" step="0.01" class="form-control rounded-3 @error('price') is-invalid @enderror" id="price" name="price" value="{{ old('price') }}" placeholder="مثال: 10000000" required>
-                    @error('price') <div class="invalid-feedback">{{ $message }}</div> @enderror
+            <div class="row g-4">
+                <div class="col-12">
+                    <label class="form-label text-dark fw-bold small mb-1.5">اسم المنتج / البضاعة رسميًا</label>
+                    <input type="text" name="name" class="form-control rounded-3 py-2.5 text-dark fw-bold" placeholder="مثال: ايفون 16 برو ماكس سعة 256 جيجا..." required value="{{ old('name') }}">
                 </div>
 
-                <div class="col-sm-6">
-                    <label for="quantity" class="form-label fw-bold text-dark small">الكمية المتوفرة بالمخزن:</label>
-                    <input type="number" class="form-control rounded-3 @error('quantity') is-invalid @enderror" id="quantity" name="quantity" value="{{ old('quantity') }}" placeholder="مثال: 15" required>
-                    @error('quantity') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                <div class="col-md-6">
+                    <label class="form-label text-dark fw-bold small mb-1.5">تصنيف القسم المخصص للمادة</label>
+                    <select name="category_id" class="form-select rounded-3 py-2.5 text-dark fw-bold" required>
+                        <option value="" disabled selected>-- اختر القسم التابع للبضاعة --</option>
+                        @php $allCategories = \App\Models\Category::all(); @endphp
+                        @foreach($allCategories as $cat)
+                            <option value="{{ $cat->id }}" {{ old('category_id') == $cat->id ? 'selected' : '' }}>{{ $cat->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label text-dark fw-bold small mb-1.5">الكمية المتوفرة حالياً بالمستودع</label>
+                    <input type="number" name="quantity" class="form-control rounded-3 py-2.5 text-dark fw-bold" placeholder="مثال: 50" required min="1" value="{{ old('quantity', 1) }}">
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label text-dark fw-bold small mb-1.5">سعر البيع للمستهلك الفردي (ل.س)</label>
+                    <input type="number" name="price" class="form-control rounded-3 py-2.5 text-dark fw-bold" placeholder="مثال: 150000" required min="100" value="{{ old('price') }}">
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label text-dark fw-bold small mb-1.5">صورة المنتج الفنية والواضحة</label>
+                    <input type="file" name="image" class="form-control rounded-3 py-2 text-dark" accept="image/*">
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label text-dark fw-bold small mb-1.5">الوصف والخصائص التسويقية الفاخرة للمنتج</label>
+                    <textarea name="description" class="form-control rounded-3 py-2 text-dark" rows="4" placeholder="اكتب ميزات المنتج، الضمان، الملحقات، وكل التفاصيل التي تهم الزبون ليشتري فوراً..." required>{{ old('description') }}</textarea>
                 </div>
             </div>
 
-            <div class="mb-3">
-                <label for="category_id" class="form-label fw-bold text-dark small">تصنيف وقسم المنتج العلوى:</label>
-                <select class="form-select rounded-3 @error('category_id') is-invalid @enderror" id="category_id" name="category_id" required>
-                    <option value="" disabled selected>اختر القسم المناسب للمادة...</option>
-                    @foreach($categories as $category)
-                        <option value="{{ $category->id }}" {{ old('category_id') == $category->id ? 'selected' : '' }}>{{ $category->name }}</option>
-                    @endforeach
-                </select>
-                @error('category_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
-            </div>
-
-            <div class="mb-3">
-                <label for="image" class="form-label fw-bold text-dark small">صورة المنتج (يمكنك تركها فارغة للاعتماد على الصورة الافتراضية):</label>
-                <input type="file" class="form-control rounded-3 @error('image') is-invalid @enderror" id="image" name="image" accept="image/*">
-                <small class="text-muted d-block mt-1" style="font-size: 11px;">ملاحظة: لا تكتب روابط هنا، فقط اختر ملف صورة من حاسوبك أو اتركه فارغاً تماماً.</small>
-                @error('image') <div class="invalid-feedback">{{ $message }}</div> @enderror
-            </div>
-
-            <div class="mb-4">
-                <label for="description" class="form-label fw-bold text-dark small">وصف مواصفات المنتج (اختياري):</label>
-                <textarea class="form-control rounded-3 @error('description') is-invalid @enderror" id="description" name="description" rows="3" placeholder="اكتب تفاصيل وميزات المادة هنا...">{{ old('description') }}</textarea>
-                @error('description') <div class="invalid-feedback">{{ $message }}</div> @enderror
-            </div>
-
-            <div class="d-flex gap-2">
-                <button type="submit" class="btn btn-primary fw-bold px-4 py-2.5 rounded-3 shadow-sm flex-grow-1" style="background-color: #1e3a8a; border: none;">
-                    <i class="fas fa-save me-1"></i> حفظ ونشر المنتج حياً بالمنصة
-                </button>
-                <a href="{{ route('products.dashboard') }}" class="btn btn-light border fw-bold px-4 py-2.5 rounded-3">إلغاء</a>
-            </div>
-
+            <button type="submit" class="btn btn-orange text-white w-100 rounded-3 fw-bold py-2.5 shadow-sm mt-4" style="background-color: #ea580c; border: none; font-size: 15px;">
+                <i class="fas fa-cloud-upload-alt me-1"></i> نشر المنتج حياً بالموقع الآن
+            </button>
         </form>
     </div>
+
 </div>
 @endsection
